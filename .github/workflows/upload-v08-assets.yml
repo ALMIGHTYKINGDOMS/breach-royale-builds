@@ -1,0 +1,36 @@
+name: Upload v0.8 release assets
+on:
+  workflow_dispatch:
+    inputs:
+      setup_url:
+        required: true
+      setup_sha256:
+        required: true
+      apk_url:
+        required: true
+      apk_sha256:
+        required: true
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download staging files, verify and attach them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SETUP_URL: ${{ inputs.setup_url }}
+          SETUP_SHA: ${{ inputs.setup_sha256 }}
+          APK_URL: ${{ inputs.apk_url }}
+          APK_SHA: ${{ inputs.apk_sha256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cd out
+          curl -fsSL --retry 3 -o BreachRoyale-Setup.exe "$SETUP_URL"
+          curl -fsSL --retry 3 -o BreachRoyale.apk "$APK_URL"
+          ls -l
+          echo "$SETUP_SHA  BreachRoyale-Setup.exe" | sha256sum -c -
+          echo "$APK_SHA  BreachRoyale.apk" | sha256sum -c -
+          gh release upload v0.8 BreachRoyale-Setup.exe BreachRoyale.apk --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view v0.8 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "ASSET \(.name) \(.size) \(.digest) \(.url)"'
