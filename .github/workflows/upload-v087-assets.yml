@@ -1,0 +1,29 @@
+name: upload-v087-assets
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download staged assets
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-delay 5 -o setup.zip "https://litter.catbox.moe/a06kiq.zip"
+          curl -fsSL --retry 5 --retry-delay 5 -o BreachRoyale.apk "https://litter.catbox.moe/kqi2i6.apk"
+          unzip -o setup.zip BreachRoyale-Setup.exe
+      - name: Check exact sizes and hashes
+        run: |
+          set -euo pipefail
+          ls -l BreachRoyale-Setup.exe BreachRoyale.apk
+          test "$(stat -c%s BreachRoyale-Setup.exe)" = "241761858"
+          test "$(stat -c%s BreachRoyale.apk)" = "350706325"
+          echo "13fdb2907b2dbb9adbb0046745137359c15fbb2983ac786b8d7650738005cb80  BreachRoyale-Setup.exe" | sha256sum -c -
+          echo "d8c63498bb4e4ab2d4318d7709accd619a60f7506d3298a691cbb0736ae2fdc6  BreachRoyale.apk" | sha256sum -c -
+      - name: Upload assets to v0.8.7
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload v0.8.7 BreachRoyale-Setup.exe BreachRoyale.apk --repo ALMIGHTYKINGDOMS/breach-royale-builds --clobber
+          gh release view v0.8.7 --repo ALMIGHTYKINGDOMS/breach-royale-builds --json assets --jq '.assets[] | "ASSET \(.name) \(.size) \(.digest)"'
