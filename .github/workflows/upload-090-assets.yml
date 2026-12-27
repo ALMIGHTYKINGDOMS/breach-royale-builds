@@ -1,0 +1,37 @@
+name: Attach release assets v0.9.0 (temporary)
+on:
+  push:
+    paths:
+      - .github/workflows/upload-090-assets.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Download chunks from relay
+        run: |
+          set -euo pipefail
+          BASE="https://br-relay-090-16945.pages.dev"
+          mkdir -p dist
+          for NAME in BreachRoyale-Setup.exe BreachRoyale.apk; do
+            : > "dist/$NAME"
+            for i in $(seq -f "%03g" 0 040); do
+              U="$BASE/$NAME.part$i"
+              CODE=$(curl -s -o /tmp/part -w "%{http_code}" "$U")
+              if [ "$CODE" != "200" ]; then echo "end of $NAME at part $i (http $CODE)"; break; fi
+              cat /tmp/part >> "dist/$NAME"
+            done
+            ls -l "dist/$NAME"
+          done
+          echo "6d38f1a3738aac9af34cd9a67f8773d9aaef0d9f385d2d296edfdf601837cb34  dist/BreachRoyale-Setup.exe" | sha256sum -c -
+          echo "2e0ffe4067ec4eaa99ea670fe38909eb81ab881042880546284b6aa310366468  dist/BreachRoyale.apk" | sha256sum -c -
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload v0.9.0 dist/BreachRoyale-Setup.exe dist/BreachRoyale.apk --repo ALMIGHTYKINGDOMS/breach-royale-builds --clobber
+          gh release view v0.9.0 --repo ALMIGHTYKINGDOMS/breach-royale-builds --json assets --jq '.assets[] | "\(.name) \(.size)"'
