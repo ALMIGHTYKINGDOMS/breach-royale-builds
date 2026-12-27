@@ -6,14 +6,14 @@ on:
       tag:
         description: Release tag to attach to
         required: true
-      url:
-        description: Page URL of the file (temp.sh link)
+      urls:
+        description: File URLs, one per line (parts are joined in order)
         required: true
       asset_name:
         description: Asset file name on the release
         required: true
       sha256:
-        description: Expected SHA-256 of the file
+        description: Expected SHA-256 of the joined file
         required: true
 
 permissions:
@@ -25,16 +25,25 @@ jobs:
     timeout-minutes: 120
     env:
       TAG: ${{ inputs.tag }}
-      URL: ${{ inputs.url }}
+      URLS: ${{ inputs.urls }}
       ASSET_NAME: ${{ inputs.asset_name }}
       EXPECTED_SHA256: ${{ inputs.sha256 }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Download file
+      - name: Download parts
         run: |
-          df -h /
-          curl -fL --retry 5 --retry-delay 10 -X POST -d "" -o "/tmp/$ASSET_NAME" "$URL"
+          set -e
+          i=0
+          echo "$URLS" | tr -d '\r' | sed '/^[[:space:]]*$/d' > /tmp/urls.txt
+          while IFS= read -r u; do
+            i=$((i+1))
+            p="/tmp/part_$(printf '%02d' $i)"
+            echo "part $i  $u"
+            curl -fL --retry 8 --retry-delay 10 --retry-all-errors -X POST -d "" -o "$p" "$u" || curl -fL --retry 8 --retry-delay 10 --retry-all-errors -o "$p" "$u"
+            ls -l "$p"
+          done < /tmp/urls.txt
+          cat /tmp/part_* > "/tmp/$ASSET_NAME"
           ls -l "/tmp/$ASSET_NAME"
           echo "$EXPECTED_SHA256  /tmp/$ASSET_NAME" | sha256sum -c -
       - name: Upload to release
