@@ -23,17 +23,21 @@ jobs:
   attach:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      TAG: ${{ inputs.tag }}
+      URL: ${{ inputs.url }}
+      ASSET_NAME: ${{ inputs.asset_name }}
+      EXPECTED_SHA256: ${{ inputs.sha256 }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: Download file
         run: |
           df -h /
-          curl -fL --retry 5 --retry-delay 10 -X POST -d "" -o /tmp/asset "${{ inputs.url }}"
-          ls -l /tmp/asset
-          echo "${{ inputs.sha256 }}  /tmp/asset" | sha256sum -c -
+          curl -fL --retry 5 --retry-delay 10 -X POST -d "" -o "/tmp/$ASSET_NAME" "$URL"
+          ls -l "/tmp/$ASSET_NAME"
+          echo "$EXPECTED_SHA256  /tmp/$ASSET_NAME" | sha256sum -c -
       - name: Upload to release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
         run: |
-          gh release upload "${{ inputs.tag }}" "/tmp/asset#${{ inputs.asset_name }}" --clobber
-          gh release view "${{ inputs.tag }}" --json assets --jq '.assets[] | "\(.name) \(.size)"'
+          gh release upload "$TAG" "/tmp/$ASSET_NAME" --clobber
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size) \(.digest)"'
