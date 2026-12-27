@@ -7,10 +7,13 @@ on:
         description: Release tag to attach to
         required: true
       url:
-        description: Direct download URL of the file
+        description: Page URL of the file (temp.sh link)
         required: true
       asset_name:
         description: Asset file name on the release
+        required: true
+      sha256:
+        description: Expected SHA-256 of the file
         required: true
 
 permissions:
@@ -24,8 +27,9 @@ jobs:
       - name: Download file
         run: |
           df -h /
-          curl -fL --retry 5 --retry-delay 10 -o /tmp/asset "${{ inputs.url }}"
+          curl -fL --retry 5 --retry-delay 10 -X POST -d "" -o /tmp/asset "${{ inputs.url }}"
           ls -l /tmp/asset
+          echo "${{ inputs.sha256 }}  /tmp/asset" | sha256sum -c -
       - name: Upload to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
